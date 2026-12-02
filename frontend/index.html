@@ -1,0 +1,2484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Link Planner — Viabilidade de Enlace Ponto-a-Ponto (RF)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    /* hallmark: v2.0.0 | scope: app | genre: modern-minimal | theme: utilitarian-instrument | signature: live RF profile + Fresnel clearance + map */
+    /* critique: high-density engineering workbench kept calm through strict surface hierarchy, tabular numerals, and explicit color coding */
+    :root {
+      --bg-canvas: #f4f6f8;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-inset: #eef2f6;
+      --border-default: #d8e0e8;
+      --border-strong: #b8c4d0;
+      --ink-primary: #0f172a;
+      --ink-secondary: #334155;
+      --ink-muted: #64748b;
+      --accent-primary: #0f766e;
+      --accent-primary-hover: #0d5f59;
+      --accent-soft: #e6f4f1;
+      --status-ok-bg: #e7f6ec;
+      --status-ok-ink: #166534;
+      --status-ok-border: #86efac;
+      --status-warn-bg: #fef3c7;
+      --status-warn-ink: #92400e;
+      --status-warn-border: #fcd34d;
+      --status-err-bg: #fee2e2;
+      --status-err-ink: #991b1b;
+      --status-err-border: #fca5a5;
+      --site-a: #0f766e;
+      --site-b: #b45309;
+      --obs-predio: #d97706;
+      --obs-floresta: #15803d;
+      --obs-outro: #475569;
+      --fresnel-stroke: #0284c7;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: clip;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 36px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: var(--accent-primary);
+      color: var(--bg-surface);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      overflow-wrap: break-word;
+    }
+
+    .brand-text p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: var(--bg-surface);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    .btn-danger {
+      color: var(--status-err-ink);
+      border-color: var(--status-err-border);
+      background: var(--bg-surface);
+    }
+
+    .btn-danger:hover { background: var(--status-err-bg); }
+
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .panel-body { padding: 14px 16px; }
+
+    /* Tabs in left config panel */
+    .tab-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+    }
+
+    .tab-btn {
+      padding: 10px 6px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .tab-btn:hover { color: var(--ink-primary); background: var(--bg-inset); }
+
+    .tab-btn.active {
+      color: var(--accent-primary);
+      border-bottom-color: var(--accent-primary);
+      background: var(--bg-surface);
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Form controls */
+    .section-block {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--bg-inset);
+    }
+
+    .section-block:first-child { padding-top: 2px; }
+    .section-block:last-child { border-bottom: none; padding-bottom: 2px; }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .site-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .site-badge-a { background: var(--accent-soft); color: var(--site-a); }
+    .site-badge-b { background: var(--status-warn-bg); color: var(--site-b); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .field-full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: 7px 9px;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+    }
+
+    input[type="number"] { font-family: var(--font-mono); font-size: 0.82rem; }
+
+    input:focus, select:focus {
+      border-color: var(--accent-primary);
+      outline: none;
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .helper-text {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .inline-metric {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      margin-top: 8px;
+    }
+
+    /* Right column stack */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Verdict Banner */
+    .verdict-card {
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .verdict-card.approved {
+      background: var(--status-ok-bg);
+      border-color: var(--status-ok-border);
+    }
+
+    .verdict-card.rejected {
+      background: var(--status-err-bg);
+      border-color: var(--status-err-border);
+    }
+
+    .verdict-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .verdict-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verdict-title h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .verdict-card.approved .verdict-title h2 { color: var(--status-ok-ink); }
+    .verdict-card.rejected .verdict-title h2 { color: var(--status-err-ink); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 780px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi-box {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .kpi-sub {
+      font-size: 0.73rem;
+      color: var(--ink-secondary);
+    }
+
+    .reasons-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.84rem;
+      color: var(--ink-primary);
+    }
+
+    .reasons-list li { margin-bottom: 3px; }
+
+    /* Map */
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+    }
+
+    .map-mode-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    #map {
+      width: 100%;
+      height: 360px;
+      background: var(--bg-inset);
+    }
+
+    .map-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+    }
+
+    /* Profile Canvas */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      padding: 8px 12px 4px;
+    }
+
+    #profileCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      color: var(--bg-surface);
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      box-shadow: var(--shadow-md);
+      display: none;
+      z-index: 10;
+      min-width: 185px;
+    }
+
+    /* Tables */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--bg-inset);
+    }
+
+    th {
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+    }
+
+    .pill-ok { background: var(--status-ok-bg); color: var(--status-ok-ink); }
+    .pill-alerta { background: var(--status-warn-bg); color: var(--status-warn-ink); }
+    .pill-critico { background: var(--status-err-bg); color: var(--status-err-ink); }
+
+    /* Obstacle list */
+    .obs-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      margin-bottom: 8px;
+    }
+
+    .obs-info { min-width: 0; }
+    .obs-name { font-size: 0.85rem; font-weight: 600; color: var(--ink-primary); }
+    .obs-meta { font-size: 0.76rem; color: var(--ink-muted); font-family: var(--font-mono); }
+
+    /* Upload box */
+    .upload-box {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--bg-subtle);
+      text-align: center;
+    }
+
+    .upload-box input[type="file"] { display: none; }
+
+    .alert-box {
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+
+    .alert-err { background: var(--status-err-bg); color: var(--status-err-ink); border: 1px solid var(--status-err-border); }
+    .alert-ok { background: var(--status-ok-bg); color: var(--status-ok-ink); border: 1px solid var(--status-ok-border); }
+    .alert-warn { background: var(--status-warn-bg); color: var(--status-warn-ink); border: 1px solid var(--status-warn-border); }
+
+    /* Details split grid */
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .details-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .formula-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .formula-list { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .formula-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+    }
+
+    .formula-item strong { display: block; font-size: 0.82rem; margin-bottom: 3px; }
+    .formula-item code { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-secondary); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--ink-primary);
+      color: var(--bg-surface);
+      font-size: 0.84rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 9999;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Radio Link Planner</h1>
+          <p>Viabilidade de enlace ponto-a-ponto (RF, 1ª Zona de Fresnel, obstruções e Link Budget)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="btnFetchElevation">Consultar elevação</button>
+        <button type="button" class="btn" id="btnDownloadPng">Baixar gráfico PNG</button>
+        <button type="button" class="btn btn-primary" id="btnExportPdf">Exportar relatório PDF</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left Configuration Panel -->
+      <section class="panel" aria-label="Parâmetros do enlace">
+        <div class="tab-strip" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="sites" role="tab" aria-selected="true">Pontos A/B</button>
+          <button type="button" class="tab-btn" data-tab="radio" role="tab" aria-selected="false">Rádio &amp; RF</button>
+          <button type="button" class="tab-btn" data-tab="antennas" role="tab" aria-selected="false">Antenas</button>
+          <button type="button" class="tab-btn" data-tab="obstacles" role="tab" aria-selected="false">Obstáculos</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- TAB 1: SITES -->
+          <div class="tab-pane active" id="tab-sites">
+            <div class="section-block">
+              <div class="section-title">
+                <span>Ponto A (Transmissor / Origem)</span>
+                <span class="site-badge site-badge-a">Site A</span>
+              </div>
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="siteAName">Identificação</label>
+                  <input type="text" id="siteAName" value="Torre Centro-Sul" />
+                </div>
+                <div class="field">
+                  <label for="siteALat">Latitude</label>
+                  <input type="number" id="siteALat" step="0.0001" value="-3.1019" />
+                </div>
+                <div class="field">
+                  <label for="siteALon">Longitude</label>
+                  <input type="number" id="siteALon" step="0.0001" value="-60.0250" />
+                </div>
+                <div class="field">
+                  <label for="siteAElev">Altitude terreno (m)</label>
+                  <input type="number" id="siteAElev" step="0.5" value="62.0" />
+                </div>
+                <div class="field">
+                  <label for="siteATower">Altura torre AGL (m)</label>
+                  <input type="number" id="siteATower" step="1" min="0" max="600" value="35" />
+                </div>
+              </div>
+              <div class="inline-metric">
+                <span>Cota total da antena A (ASL)</span>
+                <strong class="mono" id="siteATotalLabel">97.0 m</strong>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title">
+                <span>Ponto B (Receptor / Destino)</span>
+                <span class="site-badge site-badge-b">Site B</span>
+              </div>
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="siteBName">Identificação</label>
+                  <input type="text" id="siteBName" value="Estação Distrito Industrial" />
+                </div>
+                <div class="field">
+                  <label for="siteBLat">Latitude</label>
+                  <input type="number" id="siteBLat" step="0.0001" value="-3.1380" />
+                </div>
+                <div class="field">
+                  <label for="siteBLon">Longitude</label>
+                  <input type="number" id="siteBLon" step="0.0001" value="-59.9520" />
+                </div>
+                <div class="field">
+                  <label for="siteBElev">Altitude terreno (m)</label>
+                  <input type="number" id="siteBElev" step="0.5" value="54.0" />
+                </div>
+                <div class="field">
+                  <label for="siteBTower">Altura torre AGL (m)</label>
+                  <input type="number" id="siteBTower" step="1" min="0" max="600" value="40" />
+                </div>
+              </div>
+              <div class="inline-metric">
+                <span>Cota total da antena B (ASL)</span>
+                <strong class="mono" id="siteBTotalLabel">94.0 m</strong>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title"><span>Amostragem topográfica</span></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="profileSamples">Amostras no perfil</label>
+                  <input type="number" id="profileSamples" min="20" max="100" step="5" value="60" />
+                </div>
+                <div class="field">
+                  <label for="kFactor">Fator k (curvatura)</label>
+                  <input type="number" id="kFactor" min="0.4" max="10" step="0.001" value="1.333" />
+                </div>
+              </div>
+              <p class="helper-text">Clique no mapa ao lado para reposicionar Ponto A, Ponto B ou marcar obstáculos diretamente no trajeto.</p>
+            </div>
+          </div>
+
+          <!-- TAB 2: RADIO & RF -->
+          <div class="tab-pane" id="tab-radio">
+            <div class="section-block">
+              <div class="section-title"><span>Parâmetros de RF e Rádio</span></div>
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="freqValue">Frequência de operação</label>
+                  <div class="input-row">
+                    <input type="number" id="freqValue" step="0.1" min="30" value="5800" />
+                    <select id="freqUnit" style="width: 96px; flex-shrink: 0;">
+                      <option value="MHz" selected>MHz</option>
+                      <option value="GHz">GHz</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field field-full">
+                  <label for="txPowerValue">Potência de transmissão (Tx)</label>
+                  <div class="input-row">
+                    <input type="number" id="txPowerValue" step="0.5" value="27" />
+                    <select id="txPowerUnit" style="width: 96px; flex-shrink: 0;">
+                      <option value="dBm" selected>dBm</option>
+                      <option value="W">W</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="cableLossA">Perda cabo/conect. A (dB)</label>
+                  <input type="number" id="cableLossA" step="0.1" min="0" value="2.0" />
+                </div>
+                <div class="field">
+                  <label for="cableLossB">Perda cabo/conect. B (dB)</label>
+                  <input type="number" id="cableLossB" step="0.1" min="0" value="2.0" />
+                </div>
+                <div class="field">
+                  <label for="rxSens">Sensibilidade Rx (dBm)</label>
+                  <input type="number" id="rxSens" step="0.5" max="0" value="-82.0" />
+                </div>
+                <div class="field">
+                  <label for="targetMargin">Margem alvo (dB)</label>
+                  <input type="number" id="targetMargin" step="0.5" min="0" value="15.0" />
+                </div>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title"><span>Critérios de Fresnel e Obstáculos</span></div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="fresnelPct">Desobstrução 1ª Zona (%)</label>
+                  <input type="number" id="fresnelPct" min="0" max="100" step="5" value="60" />
+                </div>
+                <div class="field">
+                  <label for="buildingClutter">Clutter prédio (dB)</label>
+                  <input type="number" id="buildingClutter" min="0" max="30" step="0.5" value="3.0" />
+                </div>
+                <div class="field field-full">
+                  <label for="forestScale">Fator de densidade da floresta (ITU-R P.833)</label>
+                  <input type="number" id="forestScale" min="0.2" max="2.5" step="0.1" value="1.0" />
+                  <span class="helper-text">1.0 = vegetação padrão; 1.4 = mata densa úmida; 0.6 = arborização esparsa.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: ANTENNAS -->
+          <div class="tab-pane" id="tab-antennas">
+            <div class="section-block">
+              <div class="section-title"><span>Seleção de Antenas (Ponto A e Ponto B)</span></div>
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="antennaASelect">Antena do Ponto A</label>
+                  <select id="antennaASelect"></select>
+                </div>
+                <div class="field">
+                  <label for="antennaAGain">Ganho A (dBi)</label>
+                  <input type="number" id="antennaAGain" step="0.1" value="30.0" />
+                </div>
+                <div class="field">
+                  <label for="antennaAPol">Polarização A</label>
+                  <input type="text" id="antennaAPol" value="Dupla (V/H)" readonly />
+                </div>
+              </div>
+              <div id="antennaAFreqWarn" class="alert-box alert-warn" style="display:none;"></div>
+
+              <div class="form-grid" style="margin-top: 12px;">
+                <div class="field field-full">
+                  <label for="antennaBSelect">Antena do Ponto B</label>
+                  <select id="antennaBSelect"></select>
+                </div>
+                <div class="field">
+                  <label for="antennaBGain">Ganho B (dBi)</label>
+                  <input type="number" id="antennaBGain" step="0.1" value="30.0" />
+                </div>
+                <div class="field">
+                  <label for="antennaBPol">Polarização B</label>
+                  <input type="text" id="antennaBPol" value="Dupla (V/H)" readonly />
+                </div>
+              </div>
+              <div id="antennaBFreqWarn" class="alert-box alert-warn" style="display:none;"></div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title"><span>Upload exclusivo de antenas (CSV ou JSON)</span></div>
+              <div class="upload-box">
+                <p style="margin: 0 0 8px; font-size: 0.82rem; color: var(--ink-secondary);">
+                  Importe arquivos <code>.csv</code> ou <code>.json</code> contendo colunas <code>name, gain_dbi, freq_min_mhz, freq_max_mhz</code>.
+                </p>
+                <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;">
+                  <label class="btn btn-primary btn-sm" for="antennaFileInput" style="cursor:pointer;">Selecionar arquivo CSV/JSON</label>
+                  <input type="file" id="antennaFileInput" accept=".csv,.json" />
+                  <button type="button" class="btn btn-sm" id="btnDownloadSampleCsv">Baixar exemplo CSV</button>
+                </div>
+              </div>
+              <div id="antennaUploadFeedback"></div>
+            </div>
+          </div>
+
+          <!-- TAB 4: OBSTACLES -->
+          <div class="tab-pane" id="tab-obstacles">
+            <div class="section-block">
+              <div class="section-title">
+                <span id="obsFormHeading">Adicionar obstáculo na trajetória</span>
+                <button type="button" class="btn btn-sm" id="btnCancelObsEdit" style="display:none;">Cancelar</button>
+              </div>
+              <div class="form-grid">
+                <div class="field field-full">
+                  <label for="obsName">Descrição</label>
+                  <input type="text" id="obsName" placeholder="Ex.: Edifício Comercial ou Mata Ciliar" />
+                </div>
+                <div class="field">
+                  <label for="obsType">Tipo</label>
+                  <select id="obsType">
+                    <option value="predio">Prédio / Edificação</option>
+                    <option value="floresta">Floresta / Vegetação</option>
+                    <option value="outro">Outro obstáculo</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="obsDist">Início a partir de A (km)</label>
+                  <input type="number" id="obsDist" step="0.05" min="0.01" value="3.50" />
+                </div>
+                <div class="field">
+                  <label for="obsHeight">Altura AGL (m)</label>
+                  <input type="number" id="obsHeight" step="1" min="0" max="500" value="28" />
+                </div>
+                <div class="field">
+                  <label for="obsDepth">Extensão / Profund. (m)</label>
+                  <input type="number" id="obsDepth" step="5" min="1" max="5000" value="80" />
+                </div>
+                <div class="field field-full">
+                  <label for="obsExtraLoss">Perda extra manual (dB, opcional)</label>
+                  <input type="number" id="obsExtraLoss" step="0.5" min="0" max="60" value="0" />
+                </div>
+              </div>
+              <div style="margin-top: 10px; display: flex; gap: 8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveObstacle">Adicionar obstáculo</button>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-title">
+                <span>Obstáculos cadastrados (<span id="obsCount">0</span>)</span>
+              </div>
+              <div id="obstacleList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Visual & Results Column -->
+      <div class="right-col">
+        <!-- Verdict Card -->
+        <section class="verdict-card" id="verdictCard" aria-live="polite">
+          <div class="verdict-top">
+            <div class="verdict-title">
+              <h2 id="verdictHeadline">Calculando viabilidade...</h2>
+            </div>
+            <span class="mono" id="elevationSourceTag" style="font-size: 0.78rem; color: var(--ink-secondary);">Fonte de elevação: —</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">Distância geodésica</div>
+              <div class="kpi-value" id="kpiDistance">—</div>
+              <div class="kpi-sub" id="kpiAzimuth">Az —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Sinal recebido (Rx)</div>
+              <div class="kpi-value" id="kpiRxLev">—</div>
+              <div class="kpi-sub" id="kpiEirp">EIRP —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Margem obtida</div>
+              <div class="kpi-value" id="kpiMargin">—</div>
+              <div class="kpi-sub" id="kpiMarginTarget">Meta —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Folga mín. Fresnel</div>
+              <div class="kpi-value" id="kpiClearance">—</div>
+              <div class="kpi-sub" id="kpiFresnelMax">F1 máx —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Perda total caminho</div>
+              <div class="kpi-value" id="kpiTotalLoss">—</div>
+              <div class="kpi-sub" id="kpiFspl">FSPL —</div>
+            </div>
+          </div>
+          <ul class="reasons-list" id="verdictReasons"></ul>
+        </section>
+
+        <!-- Interactive Map -->
+        <section class="panel" aria-label="Mapa interativo do enlace">
+          <div class="map-toolbar">
+            <div class="map-mode-group">
+              <button type="button" class="btn btn-sm btn-active" data-map-mode="siteA">Definir Ponto A</button>
+              <button type="button" class="btn btn-sm" data-map-mode="siteB">Definir Ponto B</button>
+              <button type="button" class="btn btn-sm" data-map-mode="obstacle">Marcar obstáculo</button>
+            </div>
+            <div class="map-mode-group">
+              <button type="button" class="btn btn-sm btn-active" data-basemap="topo">Topográfico</button>
+              <button type="button" class="btn btn-sm" data-basemap="satellite">Satélite</button>
+              <button type="button" class="btn btn-sm" id="btnFitMap">Enquadrar enlace</button>
+            </div>
+          </div>
+          <div id="map"></div>
+          <div class="map-footer">
+            <span id="mapHint">Modo ativo: clique no mapa para posicionar o Ponto A.</span>
+            <span class="mono" id="mapCoordsHover">Lat — , Lon —</span>
+          </div>
+        </section>
+
+        <!-- Profile Chart -->
+        <section class="panel" aria-label="Gráfico do perfil topográfico e 1ª Zona de Fresnel">
+          <div class="panel-header">
+            <h2>Perfil do Enlace, Curvatura Terrestre e 1ª Zona de Fresnel</h2>
+            <span class="mono" id="chartMeta" style="font-size: 0.78rem; color: var(--ink-muted);"></span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="profileCanvas"></canvas>
+            <div class="chart-tooltip" id="chartTooltip"></div>
+          </div>
+        </section>
+
+        <!-- Tables: Critical Points & Link Budget -->
+        <div class="details-grid">
+          <section class="panel" aria-label="Tabela de pontos críticos">
+            <div class="panel-header">
+              <h2>Pontos Críticos e Obstáculos</h2>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ponto / Obstáculo</th>
+                    <th>Tipo</th>
+                    <th class="num">Dist (km)</th>
+                    <th class="num">Terreno (m)</th>
+                    <th class="num">Obst. (m)</th>
+                    <th class="num">F1 (m)</th>
+                    <th class="num">Folga</th>
+                    <th class="num">Perda (dB)</th>
+                  </tr>
+                </thead>
+                <tbody id="criticalPointsBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel" aria-label="Resumo de perdas e balanço do enlace">
+            <div class="panel-header">
+              <h2>Resumo de Perdas (Link Budget)</h2>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Componente</th>
+                    <th class="num">Valor</th>
+                    <th>Detalhe</th>
+                  </tr>
+                </thead>
+                <tbody id="linkBudgetBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Engineering Formulas -->
+        <section class="panel" aria-label="Fórmulas e premissas técnicas">
+          <div class="panel-header">
+            <h2>Fórmulas e Premissas de Cálculo Utilizadas</h2>
+          </div>
+          <div class="panel-body">
+            <div class="formula-list" id="formulasGrid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const EARTH_RADIUS_KM = 6371.0088;
+      const SPEED_OF_LIGHT = 299792458.0;
+
+      const DEFAULT_ANTENNAS = [
+        { id: 'dish-5g-30', name: 'Parábola Direcional 5.8 GHz 30 dBi', manufacturer: 'Referência PtP', gain_dbi: 30.0, freq_min_mhz: 5150, freq_max_mhz: 5875, polarization: 'Dupla (V/H)', beamwidth_deg: 5.8, source: 'catalogo' },
+        { id: 'dish-5g-24', name: 'Disco Integrado 5 GHz 24 dBi', manufacturer: 'Referência PtP', gain_dbi: 24.0, freq_min_mhz: 5150, freq_max_mhz: 5850, polarization: 'Dupla (V/H)', beamwidth_deg: 9.5, source: 'catalogo' },
+        { id: 'dish-11g-34', name: 'Parábola Alta Performance 11 GHz 34 dBi', manufacturer: 'Referência Backhaul', gain_dbi: 34.0, freq_min_mhz: 10700, freq_max_mhz: 11700, polarization: 'Dupla (V/H)', beamwidth_deg: 3.2, source: 'catalogo' },
+        { id: 'dish-6g-32', name: 'Parábola Licenciada 6 GHz 32 dBi', manufacturer: 'Referência Backhaul', gain_dbi: 32.0, freq_min_mhz: 5925, freq_max_mhz: 6425, polarization: 'Dupla (V/H)', beamwidth_deg: 4.1, source: 'catalogo' },
+        { id: 'yagi-900-14', name: 'Yagi Direcional 900 MHz 14 dBi', manufacturer: 'Referência Telemetria', gain_dbi: 14.0, freq_min_mhz: 890, freq_max_mhz: 960, polarization: 'Vertical', beamwidth_deg: 32.0, source: 'catalogo' },
+        { id: 'sector-2g4-17', name: 'Painel Direcional 2.4 GHz 17 dBi', manufacturer: 'Referência ISM', gain_dbi: 17.0, freq_min_mhz: 2400, freq_max_mhz: 2485, polarization: 'Dupla (V/H)', beamwidth_deg: 24.0, source: 'catalogo' }
+      ];
+
+      const state = {
+        antennas: DEFAULT_ANTENNAS.slice(),
+        obstacles: [
+          { id: 'obs-1', name: 'Faixa de Mata Urbana', type: 'floresta', distance_km: 3.10, height_m: 18, depth_m: 140, extra_loss_db: 0 },
+          { id: 'obs-2', name: 'Galpão Industrial', type: 'predio', distance_km: 6.40, height_m: 22, depth_m: 45, extra_loss_db: 0 }
+        ],
+        editingObstacleId: null,
+        mapMode: 'siteA',
+        basemap: 'topo',
+        elevationProfile: null,
+        elevationSource: 'Perfil inicial estimado',
+        elevationWarning: null,
+        lastResult: null,
+        chartGeometry: null
+      };
+
+      // Cache seguro em localStorage
+      const elevCache = {
+        get(key) {
+          try {
+            const raw = localStorage.getItem('rlp_elev_' + key);
+            return raw ? JSON.parse(raw) : null;
+          } catch (_) { return null; }
+        },
+        set(key, val) {
+          try { localStorage.setItem('rlp_elev_' + key, JSON.stringify(val)); } catch (_) {}
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      // ---- RF & GEODESY ENGINE ----
+      function toRad(d) { return (d * Math.PI) / 180.0; }
+      function toDeg(r) { return (r * 180.0) / Math.PI; }
+
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const p1 = toRad(lat1), p2 = toRad(lat2);
+        const dp = toRad(lat2 - lat1), dl = toRad(lon2 - lon1);
+        const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+        return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+      }
+
+      function initialBearing(lat1, lon1, lat2, lon2) {
+        const p1 = toRad(lat1), p2 = toRad(lat2), dl = toRad(lon2 - lon1);
+        const y = Math.sin(dl) * Math.cos(p2);
+        const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+        return (toDeg(Math.atan2(y, x)) + 360) % 360;
+      }
+
+      function interpolateGreatCircle(lat1, lon1, lat2, lon2, n) {
+        const p1 = toRad(lat1), l1 = toRad(lon1), p2 = toRad(lat2), l2 = toRad(lon2);
+        const d = 2 * Math.asin(Math.min(1, Math.sqrt(
+          Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2
+        )));
+        if (d < 1e-12) return Array.from({ length: n }, () => [lat1, lon1]);
+        const sinD = Math.sin(d);
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const f = i / (n - 1);
+          const a = Math.sin((1 - f) * d) / sinD;
+          const b = Math.sin(f * d) / sinD;
+          const x = a * Math.cos(p1) * Math.cos(l1) + b * Math.cos(p2) * Math.cos(l2);
+          const y = a * Math.cos(p1) * Math.sin(l1) + b * Math.cos(p2) * Math.sin(l2);
+          const z = a * Math.sin(p1) + b * Math.sin(p2);
+          out.push([Number(toDeg(Math.atan2(z, Math.sqrt(x * x + y * y))).toFixed(6)), Number(toDeg(Math.atan2(y, x)).toFixed(6))]);
+        }
+        return out;
+      }
+
+      function earthBulgeM(d1, d2, k) {
+        if (k <= 0) return 0;
+        return ((d1 * d2) / (2 * k * EARTH_RADIUS_KM)) * 1000.0;
+      }
+
+      function fresnelR1M(d1, d2, freqMhz) {
+        const total = d1 + d2;
+        if (total <= 0 || d1 <= 0 || d2 <= 0 || freqMhz <= 0) return 0;
+        const lambda = SPEED_OF_LIGHT / (freqMhz * 1e6);
+        return Math.sqrt((lambda * (d1 * 1000) * (d2 * 1000)) / (total * 1000));
+      }
+
+      function fsplDb(distKm, freqMhz) {
+        if (distKm <= 0 || freqMhz <= 0) return 0;
+        return 32.4478 + 20 * Math.log10(distKm) + 20 * Math.log10(freqMhz);
+      }
+
+      function knifeEdgeDb(nu) {
+        if (nu <= -0.78) return 0;
+        const inner = Math.sqrt((nu - 0.1) ** 2 + 1) + nu - 0.1;
+        return inner > 0 ? Math.max(0, 6.9 + 20 * Math.log10(inner)) : 0;
+      }
+
+      function vegLossDb(freqMhz, depthM, intrusion, scale) {
+        if (depthM <= 0 || intrusion <= 0) return 0;
+        const fGhz = Math.max(0.05, freqMhz / 1000);
+        const gamma = 0.22 * Math.pow(fGhz, 0.35) * scale;
+        const aMax = Math.min(38.0, 12.0 + 14.0 * Math.log10(1 + fGhz)) * scale;
+        const full = aMax * (1 - Math.exp(-(depthM * gamma) / Math.max(aMax, 1e-6)));
+        return Math.max(0, full * Math.max(0, Math.min(1, intrusion)));
+      }
+
+      function syntheticProfile(coords, elevA, elevB) {
+        const n = coords.length;
+        return coords.map((c, idx) => {
+          const t = idx / (n - 1);
+          const lin = elevA + (elevB - elevA) * t;
+          const undulation = 14 * Math.sin(t * Math.PI * 2.2) + 7 * Math.sin(t * Math.PI * 5.0);
+          return Number((idx === 0 ? elevA : idx === n - 1 ? elevB : Math.max(2, lin + undulation * Math.sin(t * Math.PI))).toFixed(1));
+        });
+      }
+
+      function interpTerrain(dists, elevs, targetKm) {
+        if (targetKm <= dists[0]) return elevs[0];
+        if (targetKm >= dists[dists.length - 1]) return elevs[elevs.length - 1];
+        for (let i = 0; i < dists.length - 1; i++) {
+          if (dists[i] <= targetKm && targetKm <= dists[i + 1]) {
+            const span = dists[i + 1] - dists[i];
+            const t = span === 0 ? 0 : (targetKm - dists[i]) / span;
+            return elevs[i] + t * (elevs[i + 1] - elevs[i]);
+          }
+        }
+        return elevs[elevs.length - 1];
+      }
+
+      function readInputs() {
+        const freqVal = Math.max(0.03, parseFloat($('freqValue').value) || 5800);
+        const freqUnit = $('freqUnit').value;
+        const freqMhz = freqUnit === 'GHz' ? freqVal * 1000 : freqVal;
+
+        const txVal = parseFloat($('txPowerValue').value);
+        const txUnit = $('txPowerUnit').value;
+        const txDbm = txUnit === 'W'
+          ? 10 * Math.log10(Math.max(0.0001, isNaN(txVal) ? 0.5 : txVal) * 1000)
+          : (isNaN(txVal) ? 27 : txVal);
+
+        const antA = state.antennas.find((a) => a.id === $('antennaASelect').value) || state.antennas[0];
+        const antB = state.antennas.find((a) => a.id === $('antennaBSelect').value) || state.antennas[0];
+
+        return {
+          siteA: {
+            name: $('siteAName').value.trim() || 'Ponto A',
+            lat: parseFloat($('siteALat').value) || -3.1019,
+            lon: parseFloat($('siteALon').value) || -60.0250,
+            elev: parseFloat($('siteAElev').value) || 0,
+            tower: Math.max(0, parseFloat($('siteATower').value) || 0)
+          },
+          siteB: {
+            name: $('siteBName').value.trim() || 'Ponto B',
+            lat: parseFloat($('siteBLat').value) || -3.1380,
+            lon: parseFloat($('siteBLon').value) || -59.9520,
+            elev: parseFloat($('siteBElev').value) || 0,
+            tower: Math.max(0, parseFloat($('siteBTower').value) || 0)
+          },
+          samples: Math.max(20, Math.min(100, parseInt($('profileSamples').value, 10) || 60)),
+          kFactor: Math.max(0.4, Math.min(10, parseFloat($('kFactor').value) || 1.333)),
+          radio: {
+            freqMhz,
+            txDbm,
+            txW: Math.pow(10, (txDbm - 30) / 10),
+            cableLossA: Math.max(0, parseFloat($('cableLossA').value) || 0),
+            cableLossB: Math.max(0, parseFloat($('cableLossB').value) || 0),
+            rxSens: parseFloat($('rxSens').value) || -82,
+            targetMargin: Math.max(0, parseFloat($('targetMargin').value) || 0),
+            fresnelPct: Math.max(0, Math.min(100, parseFloat($('fresnelPct').value) || 60)),
+            buildingClutter: Math.max(0, parseFloat($('buildingClutter').value) || 0),
+            forestScale: Math.max(0.1, parseFloat($('forestScale').value) || 1.0),
+            antA,
+            antB,
+            gainA: parseFloat($('antennaAGain').value) || 0,
+            gainB: parseFloat($('antennaBGain').value) || 0
+          }
+        };
+      }
+
+      function computeLink() {
+        const inp = readInputs();
+        $('siteATotalLabel').textContent = (inp.siteA.elev + inp.siteA.tower).toFixed(1) + ' m';
+        $('siteBTotalLabel').textContent = (inp.siteB.elev + inp.siteB.tower).toFixed(1) + ' m';
+
+        // Valida faixa de frequência das antenas
+        const warnA = $('antennaAFreqWarn');
+        if (inp.radio.antA && (inp.radio.freqMhz < inp.radio.antA.freq_min_mhz || inp.radio.freqMhz > inp.radio.antA.freq_max_mhz)) {
+          warnA.style.display = 'block';
+          warnA.textContent = `Atenção: frequência (${inp.radio.freqMhz.toFixed(0)} MHz) fora da faixa da Antena A (${inp.radio.antA.freq_min_mhz}–${inp.radio.antA.freq_max_mhz} MHz).`;
+        } else { warnA.style.display = 'none'; }
+
+        const warnB = $('antennaBFreqWarn');
+        if (inp.radio.antB && (inp.radio.freqMhz < inp.radio.antB.freq_min_mhz || inp.radio.freqMhz > inp.radio.antB.freq_max_mhz)) {
+          warnB.style.display = 'block';
+          warnB.textContent = `Atenção: frequência (${inp.radio.freqMhz.toFixed(0)} MHz) fora da faixa da Antena B (${inp.radio.antB.freq_min_mhz}–${inp.radio.antB.freq_max_mhz} MHz).`;
+        } else { warnB.style.display = 'none'; }
+
+        const distKm = Math.max(0.01, haversineKm(inp.siteA.lat, inp.siteA.lon, inp.siteB.lat, inp.siteB.lon));
+        const azAB = initialBearing(inp.siteA.lat, inp.siteA.lon, inp.siteB.lat, inp.siteB.lon);
+        const azBA = initialBearing(inp.siteB.lat, inp.siteB.lon, inp.siteA.lat, inp.siteA.lon);
+        const coords = interpolateGreatCircle(inp.siteA.lat, inp.siteA.lon, inp.siteB.lat, inp.siteB.lon, inp.samples);
+
+        let elevs;
+        if (state.elevationProfile && state.elevationProfile.length === coords.length) {
+          elevs = state.elevationProfile.slice();
+          elevs[0] = inp.siteA.elev;
+          elevs[elevs.length - 1] = inp.siteB.elev;
+        } else {
+          elevs = syntheticProfile(coords, inp.siteA.elev, inp.siteB.elev);
+        }
+
+        const n = coords.length;
+        const dists = coords.map((_, i) => (distKm * i) / (n - 1));
+        const hA = inp.siteA.elev + inp.siteA.tower;
+        const hB = inp.siteB.elev + inp.siteB.tower;
+        const fReq = inp.radio.fresnelPct / 100.0;
+
+        const validObs = state.obstacles.filter((o) => o.distance_km > 0 && o.distance_km < distKm);
+        const obsByIdx = new Array(n).fill(0);
+        validObs.forEach((o) => {
+          const depthKm = Math.max(0.001, (o.depth_m || 40) / 1000.0);
+          const startKm = Math.max(0, o.distance_km);
+          const endKm = Math.min(distKm, startKm + depthKm);
+          let matched = false;
+          let bestI = 1, bestD = Infinity;
+          for (let i = 1; i < n - 1; i++) {
+            const diff = Math.abs(dists[i] - o.distance_km);
+            if (diff < bestD) { bestD = diff; bestI = i; }
+            if (dists[i] >= startKm && dists[i] <= endKm) {
+              obsByIdx[i] = Math.max(obsByIdx[i], o.height_m);
+              matched = true;
+            }
+          }
+          if (!matched) {
+            obsByIdx[bestI] = Math.max(obsByIdx[bestI], o.height_m);
+          }
+        });
+
+        let maxR1 = 0, minClearM = Infinity, minClearPct = Infinity;
+        let domTerrNu = -10, domTerrPt = null;
+
+        const profile = coords.map((c, i) => {
+          const d1 = dists[i];
+          const d2 = Math.max(0, distKm - d1);
+          const terr = elevs[i];
+          const bulge = earthBulgeM(d1, d2, inp.kFactor);
+          const effTerr = terr + bulge;
+          const obsH = obsByIdx[i];
+          const topH = effTerr + obsH;
+          const losH = hA + (hB - hA) * (d1 / distKm);
+          const r1 = fresnelR1M(d1, d2, inp.radio.freqMhz);
+          maxR1 = Math.max(maxR1, r1);
+          const clearM = losH - topH;
+          let clearPct = 100, nu = -10, diffLoss = 0;
+
+          if (i > 0 && i < n - 1 && r1 > 1e-6) {
+            clearPct = (clearM / r1) * 100;
+            nu = -Math.SQRT2 * (clearM / r1);
+            diffLoss = knifeEdgeDb(nu);
+            minClearM = Math.min(minClearM, clearM);
+            minClearPct = Math.min(minClearPct, clearPct);
+
+            const tClear = losH - effTerr;
+            const tNu = -Math.SQRT2 * (tClear / r1);
+            if (tNu > domTerrNu) {
+              domTerrNu = tNu;
+              domTerrPt = {
+                distance_km: d1, terrain_m: terr, fresnel_r1_m: r1,
+                clearance_m: tClear, clearance_pct: (tClear / r1) * 100,
+                diffraction_loss_db: knifeEdgeDb(tNu)
+              };
+            }
+          }
+
+          return {
+            index: i, distance_km: d1, lat: c[0], lon: c[1],
+            terrain_m: terr, earth_bulge_m: bulge, effective_terrain_m: effTerr,
+            obstacle_height_m: obsH, total_top_m: topH, los_height_m: losH,
+            fresnel_r1_m: r1, fresnel_upper_m: losH + r1, fresnel_lower_m: losH - r1,
+            fresnel_crit_lower_m: losH - r1 * fReq, clearance_m: clearM,
+            clearance_pct: clearPct, nu, diff_loss: diffLoss
+          };
+        });
+
+        if (!isFinite(minClearM)) { minClearM = 0; minClearPct = 100; }
+
+        const criticalPoints = [];
+        const diffCandidates = [];
+
+        if (domTerrPt) {
+          diffCandidates.push(domTerrPt.diffraction_loss_db);
+          if (domTerrPt.clearance_pct < inp.radio.fresnelPct || domTerrPt.diffraction_loss_db > 0) {
+            criticalPoints.push({
+              label: 'Terreno (ponto crítico)', kind: 'terreno',
+              distance_km: domTerrPt.distance_km, terrain_m: domTerrPt.terrain_m,
+              obstacle_height_m: 0, fresnel_r1_m: domTerrPt.fresnel_r1_m,
+              clearance_m: domTerrPt.clearance_m, clearance_pct: domTerrPt.clearance_pct,
+              associated_loss_db: domTerrPt.diffraction_loss_db,
+              severity: (domTerrPt.clearance_pct < 0 || domTerrPt.diffraction_loss_db >= 6) ? 'critico' : 'alerta'
+            });
+          }
+        }
+
+        let vegTotal = 0, clutterTotal = 0, otherTotal = 0;
+
+        validObs.forEach((obs) => {
+          const d1 = obs.distance_km;
+          const d2 = Math.max(0.001, distKm - d1);
+          const terrM = interpTerrain(dists, elevs, d1);
+          const effTerr = terrM + earthBulgeM(d1, d2, inp.kFactor);
+          const topM = effTerr + obs.height_m;
+          const losM = hA + (hB - hA) * (d1 / distKm);
+          const r1 = fresnelR1M(d1, d2, inp.radio.freqMhz);
+          const clearM = losM - topM;
+          const clearPct = r1 > 1e-6 ? (clearM / r1) * 100 : 100;
+          const nu = r1 > 1e-6 ? -Math.SQRT2 * (clearM / r1) : -10;
+
+          minClearM = Math.min(minClearM, clearM);
+          minClearPct = Math.min(minClearPct, clearPct);
+
+          const baseDiff = knifeEdgeDb(nu);
+          let assocLoss = 0;
+
+          if (obs.type === 'predio') {
+            const cl = clearPct < inp.radio.fresnelPct ? inp.radio.buildingClutter : 0;
+            diffCandidates.push(baseDiff);
+            clutterTotal += cl + (obs.extra_loss_db || 0);
+            assocLoss = baseDiff + cl + (obs.extra_loss_db || 0);
+          } else if (obs.type === 'floresta') {
+            const intrusion = Math.max(0, Math.min(1, (r1 - clearM) / Math.max(r1, 1e-6)));
+            const veg = vegLossDb(inp.radio.freqMhz, obs.depth_m || 40, intrusion, inp.radio.forestScale);
+            const canopyDiff = clearM < 0 ? baseDiff * 0.5 : 0;
+            diffCandidates.push(canopyDiff);
+            vegTotal += veg + (obs.extra_loss_db || 0);
+            assocLoss = veg + canopyDiff + (obs.extra_loss_db || 0);
+          } else {
+            diffCandidates.push(baseDiff);
+            otherTotal += obs.extra_loss_db || 0;
+            assocLoss = baseDiff + (obs.extra_loss_db || 0);
+          }
+
+          const sev = (clearPct < 0 || assocLoss >= 6) ? 'critico' : (clearPct < inp.radio.fresnelPct || assocLoss > 0.5) ? 'alerta' : 'ok';
+          criticalPoints.push({
+            label: obs.name, kind: obs.type, distance_km: d1, terrain_m: terrM,
+            obstacle_height_m: obs.height_m, fresnel_r1_m: r1,
+            clearance_m: clearM, clearance_pct: clearPct, associated_loss_db: assocLoss, severity: sev
+          });
+        });
+
+        criticalPoints.sort((a, b) => a.clearance_pct - b.clearance_pct || b.associated_loss_db - a.associated_loss_db);
+        if (!criticalPoints.length && domTerrPt) {
+          criticalPoints.push({
+            label: 'Terreno (menor folga)', kind: 'terreno',
+            distance_km: domTerrPt.distance_km, terrain_m: domTerrPt.terrain_m,
+            obstacle_height_m: 0, fresnel_r1_m: domTerrPt.fresnel_r1_m,
+            clearance_m: domTerrPt.clearance_m, clearance_pct: domTerrPt.clearance_pct,
+            associated_loss_db: 0, severity: 'ok'
+          });
+        }
+
+        const posDiffs = diffCandidates.filter((d) => d > 0).sort((a, b) => b - a);
+        const diffTotal = posDiffs.length === 0 ? 0 : posDiffs.length === 1 ? posDiffs[0] : posDiffs[0] + 0.5 * posDiffs[1];
+
+        const fspl = fsplDb(distKm, inp.radio.freqMhz);
+        const totalPathLoss = fspl + diffTotal + vegTotal + clutterTotal + otherTotal;
+        const eirp = inp.radio.txDbm - inp.radio.cableLossA + inp.radio.gainA;
+        const rxLev = eirp - totalPathLoss + inp.radio.gainB - inp.radio.cableLossB;
+        const fadeMargin = rxLev - inp.radio.rxSens;
+        const marginDelta = fadeMargin - inp.radio.targetMargin;
+
+        const hasMargin = fadeMargin >= inp.radio.targetMargin;
+        const hasFresnel = minClearPct >= inp.radio.fresnelPct;
+        const hasLos = minClearM > 0;
+        const approved = hasMargin && hasFresnel;
+
+        const reasons = [];
+        if (!hasLos) {
+          reasons.push(`Bloqueio direto da Linha de Visada (LOS): folga mínima de ${minClearM.toFixed(1)} m (${minClearPct.toFixed(1)}% da 1ª Zona de Fresnel).`);
+        } else if (!hasFresnel) {
+          reasons.push(`Obstrução parcial da 1ª Zona de Fresnel: folga mínima de ${minClearPct.toFixed(1)}% (critério exigido: ${inp.radio.fresnelPct.toFixed(0)}%).`);
+        } else {
+          reasons.push(`1ª Zona de Fresnel desobstruída: folga mínima de ${minClearPct.toFixed(1)}% (${minClearM.toFixed(1)} m), acima do critério de ${inp.radio.fresnelPct.toFixed(0)}%.`);
+        }
+
+        if (!hasMargin) {
+          reasons.push(`Margem de desvanecimento insuficiente: ${fadeMargin.toFixed(2)} dB obtidos frente à meta de ${inp.radio.targetMargin.toFixed(1)} dB (déficit de ${Math.abs(marginDelta).toFixed(2)} dB).`);
+        } else {
+          reasons.push(`Margem de desvanecimento atendida: ${fadeMargin.toFixed(2)} dB obtidos (+${marginDelta.toFixed(2)} dB acima da meta de ${inp.radio.targetMargin.toFixed(1)} dB).`);
+        }
+
+        const critObs = criticalPoints.find((cp) => cp.severity === 'critico' && cp.kind !== 'terreno');
+        if (critObs) {
+          reasons.push(`Obstáculo crítico: ${critObs.label} (${critObs.kind}) no km ${critObs.distance_km.toFixed(2)} com perda associada de ${critObs.associated_loss_db.toFixed(2)} dB.`);
+        }
+
+        state.lastResult = {
+          inputs: inp,
+          approved,
+          verdictLabel: approved ? 'APROVADO — FECHA O ENLACE' : 'REPROVADO — FALHA NO ENLACE',
+          reasons,
+          distKm, azAB, azBA, hA, hB, maxR1, minClearM, minClearPct,
+          profile, criticalPoints, validObs,
+          budget: {
+            txDbm: inp.radio.txDbm, txW: inp.radio.txW,
+            cableLossA: inp.radio.cableLossA, gainA: inp.radio.gainA, eirp,
+            fspl, diffTotal, vegTotal, clutterTotal, otherTotal, totalPathLoss,
+            gainB: inp.radio.gainB, cableLossB: inp.radio.cableLossB,
+            rxLev, rxSens: inp.radio.rxSens, fadeMargin, targetMargin: inp.radio.targetMargin, marginDelta
+          }
+        };
+
+        renderAll();
+      }
+
+      // ---- ELEVATION FETCH (Open-Meteo HTTPS + localStorage cache + fallback) ----
+      async function fetchElevationForLink(silent) {
+        const inp = readInputs();
+        const coords = interpolateGreatCircle(inp.siteA.lat, inp.siteA.lon, inp.siteB.lat, inp.siteB.lon, inp.samples);
+        const cacheKey = `${inp.siteA.lat.toFixed(4)}_${inp.siteA.lon.toFixed(4)}_${inp.siteB.lat.toFixed(4)}_${inp.siteB.lon.toFixed(4)}_${inp.samples}`;
+        const cached = elevCache.get(cacheKey);
+
+        if (cached && Array.isArray(cached) && cached.length === coords.length) {
+          state.elevationProfile = cached;
+          state.elevationSource = 'Open-Meteo DEM (cache local)';
+          state.elevationWarning = null;
+          $('siteAElev').value = cached[0].toFixed(1);
+          $('siteBElev').value = cached[cached.length - 1].toFixed(1);
+          computeLink();
+          if (!silent) showToast('Perfil de elevação carregado do cache local.');
+          return;
+        }
+
+        const btn = $('btnFetchElevation');
+        btn.disabled = true;
+        btn.textContent = 'Consultando...';
+
+        try {
+          const lats = coords.map((c) => c[0].toFixed(5)).join(',');
+          const lons = coords.map((c) => c[1].toFixed(5)).join(',');
+          const url = `https://api.open-meteo.com/v1/elevation?latitude=${encodeURIComponent(lats)}&longitude=${encodeURIComponent(lons)}`;
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data || !Array.isArray(data.elevation) || data.elevation.length !== coords.length) {
+            throw new Error('Formato de resposta inválido');
+          }
+          const elevs = data.elevation.map((v) => Number(Number(v).toFixed(1)));
+          state.elevationProfile = elevs;
+          state.elevationSource = 'Open-Meteo (Copernicus DEM 90m)';
+          state.elevationWarning = null;
+          elevCache.set(cacheKey, elevs);
+          $('siteAElev').value = elevs[0].toFixed(1);
+          $('siteBElev').value = elevs[elevs.length - 1].toFixed(1);
+          computeLink();
+          if (!silent) showToast('Elevações atualizadas via Open-Meteo DEM.');
+        } catch (err) {
+          state.elevationProfile = null;
+          state.elevationSource = 'Fallback local (sem acesso externo)';
+          state.elevationWarning = 'Serviço de elevação externo indisponível; usando perfil estimado com as altitudes informadas.';
+          computeLink();
+          if (!silent) showToast('API externa indisponível — usando perfil de fallback.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Consultar elevação';
+        }
+      }
+
+      // ---- RENDER UI ----
+      function renderAll() {
+        const res = state.lastResult;
+        if (!res) return;
+        renderVerdict(res);
+        renderCriticalTable(res);
+        renderBudgetTable(res);
+        renderObstacleList();
+        renderMapOverlay(res);
+        drawProfileChart(res);
+      }
+
+      function renderVerdict(res) {
+        const card = $('verdictCard');
+        card.classList.toggle('approved', res.approved);
+        card.classList.toggle('rejected', !res.approved);
+        $('verdictHeadline').textContent = res.verdictLabel;
+        $('elevationSourceTag').textContent = 'Elevação: ' + state.elevationSource;
+
+        $('kpiDistance').textContent = res.distKm.toFixed(2) + ' km';
+        $('kpiAzimuth').textContent = `Az ${res.azAB.toFixed(1)}° / ${res.azBA.toFixed(1)}°`;
+        $('kpiRxLev').textContent = res.budget.rxLev.toFixed(1) + ' dBm';
+        $('kpiEirp').textContent = `EIRP ${res.budget.eirp.toFixed(1)} dBm`;
+        $('kpiMargin').textContent = `${res.budget.fadeMargin >= 0 ? '+' : ''}${res.budget.fadeMargin.toFixed(1)} dB`;
+        $('kpiMarginTarget').textContent = `Meta ${res.budget.targetMargin.toFixed(1)} dB`;
+        $('kpiClearance').textContent = `${res.minClearPct.toFixed(0)}% F1`;
+        $('kpiFresnelMax').textContent = `F1 máx ${res.maxR1.toFixed(1)} m`;
+        $('kpiTotalLoss').textContent = `${res.budget.totalPathLoss.toFixed(1)} dB`;
+        $('kpiFspl').textContent = `FSPL ${res.budget.fspl.toFixed(1)} dB`;
+
+        const ul = $('verdictReasons');
+        ul.innerHTML = '';
+        res.reasons.forEach((r) => {
+          const li = document.createElement('li');
+          li.textContent = r;
+          ul.appendChild(li);
+        });
+        if (state.elevationWarning) {
+          const li = document.createElement('li');
+          li.textContent = state.elevationWarning;
+          ul.appendChild(li);
+        }
+      }
+
+      function renderCriticalTable(res) {
+        const tbody = $('criticalPointsBody');
+        tbody.innerHTML = '';
+        res.criticalPoints.forEach((cp) => {
+          const tr = document.createElement('tr');
+          const pillCls = cp.severity === 'critico' ? 'pill-critico' : cp.severity === 'alerta' ? 'pill-alerta' : 'pill-ok';
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(cp.label)}</strong></td>
+            <td><span class="pill ${pillCls}">${escapeHtml(cp.kind)}</span></td>
+            <td class="num">${cp.distance_km.toFixed(2)}</td>
+            <td class="num">${cp.terrain_m.toFixed(1)}</td>
+            <td class="num">${cp.obstacle_height_m.toFixed(1)}</td>
+            <td class="num">${cp.fresnel_r1_m.toFixed(1)}</td>
+            <td class="num">${cp.clearance_m >= 0 ? '+' : ''}${cp.clearance_m.toFixed(1)} m (${cp.clearance_pct.toFixed(0)}%)</td>
+            <td class="num">${cp.associated_loss_db.toFixed(2)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderBudgetTable(res) {
+        const b = res.budget;
+        const rows = [
+          ['Potência Tx', `${b.txDbm.toFixed(2)} dBm`, `${b.txW.toFixed(4)} W`],
+          ['Perda cabos/conectores (A)', `-${b.cableLossA.toFixed(2)} dB`, 'Lado transmissor'],
+          ['Ganho da Antena A', `+${b.gainA.toFixed(2)} dBi`, res.inputs.radio.antA ? res.inputs.radio.antA.name : 'Antena A'],
+          ['EIRP calculada', `${b.eirp.toFixed(2)} dBm`, 'Potência isotrópica radiada'],
+          ['Perda Espaço Livre (FSPL)', `-${b.fspl.toFixed(2)} dB`, `${res.distKm.toFixed(2)} km @ ${res.inputs.radio.freqMhz.toFixed(0)} MHz`],
+          ['Difração (ITU-R P.526)', `-${b.diffTotal.toFixed(2)} dB`, 'Terreno e obstáculos rígidos'],
+          ['Atenuação Vegetação (P.833)', `-${b.vegTotal.toFixed(2)} dB`, 'Obstáculos do tipo floresta'],
+          ['Clutter Prédios / Outros', `-${(b.clutterTotal + b.otherTotal).toFixed(2)} dB`, 'Perdas adicionais configuradas'],
+          ['Perda Total do Caminho', `-${b.totalPathLoss.toFixed(2)} dB`, 'Soma das atenuações do trajeto'],
+          ['Ganho da Antena B', `+${b.gainB.toFixed(2)} dBi`, res.inputs.radio.antB ? res.inputs.radio.antB.name : 'Antena B'],
+          ['Perda cabos/conectores (B)', `-${b.cableLossB.toFixed(2)} dB`, 'Lado receptor'],
+          ['Sinal Recebido (Rx Lev)', `${b.rxLev.toFixed(2)} dBm`, `Limiar Rx: ${b.rxSens.toFixed(1)} dBm`],
+          ['Margem de Desvanecimento', `${b.fadeMargin.toFixed(2)} dB`, `Meta: ${b.targetMargin.toFixed(1)} dB (${b.marginDelta >= 0 ? '+' : ''}${b.marginDelta.toFixed(2)} dB)`]
+        ];
+        const tbody = $('linkBudgetBody');
+        tbody.innerHTML = '';
+        rows.forEach((r, idx) => {
+          const tr = document.createElement('tr');
+          if (idx >= rows.length - 2) tr.style.fontWeight = '700';
+          tr.innerHTML = `<td>${escapeHtml(r[0])}</td><td class="num">${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td>`;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderFormulas() {
+        const items = [
+          ['Perda no Espaço Livre (FSPL)', 'FSPL = 32.45 + 20·log10(D_km) + 20·log10(f_MHz)'],
+          ['1ª Zona de Fresnel', 'F1 (m) = sqrt(λ · d1 · d2 / D), com λ = c / f'],
+          ['Curvatura da Terra (Fator k)', 'h_bulge (m) = (d1 · d2) / (2 · k · 6371.01) × 1000'],
+          ['Difração Gume de Faca (ITU-R P.526)', 'J(ν) = 6.9 + 20·log10(sqrt((ν - 0.1)² + 1) + ν - 0.1)'],
+          ['Vegetação / Floresta (ITU-R P.833)', 'L_veg = Am · (1 - exp(-d_v · γ / Am)) · intrusão_F1'],
+          ['Balanço de Potência (Link Budget)', 'Rx = Tx - L_A + G_A - (FSPL + L_dif + L_veg + L_clut) + G_B - L_B']
+        ];
+        const grid = $('formulasGrid');
+        grid.innerHTML = items.map(([title, eq]) => `<div class="formula-item"><strong>${title}</strong><code>${eq}</code></div>`).join('');
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // ---- PROFILE CHART (High-DPI Canvas) ----
+      function drawProfileChart(res) {
+        const canvas = $('profileCanvas');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.floor(rect.width - 24));
+        const h = Math.max(240, Math.floor(rect.height - 12));
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const pad = { top: 24, right: 20, bottom: 36, left: 54 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const pts = res.profile;
+        const ys = [];
+        pts.forEach((p) => { ys.push(p.effective_terrain_m, p.total_top_m, p.fresnel_upper_m, p.fresnel_lower_m); });
+        ys.push(res.hA, res.hB);
+        const minY = Math.floor(Math.min(...ys) - 12);
+        const maxY = Math.ceil(Math.max(...ys) + 14);
+        const spanY = Math.max(10, maxY - minY);
+
+        const xOf = (dKm) => pad.left + (dKm / res.distKm) * plotW;
+        const yOf = (altM) => pad.top + plotH - ((altM - minY) / spanY) * plotH;
+
+        state.chartGeometry = { pad, plotW, plotH, minY, maxY, xOf, yOf };
+        $('chartMeta').textContent = `k = ${res.inputs.kFactor.toFixed(3)} | Critério ${res.inputs.radio.fresnelPct.toFixed(0)}% F1 | ${res.inputs.radio.freqMhz.toFixed(0)} MHz`;
+
+        // Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(pad.left, pad.top, plotW, plotH);
+
+        // Grid lines
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px JetBrains Mono, monospace';
+
+        const yTicks = 5;
+        for (let i = 0; i <= yTicks; i++) {
+          const val = minY + (spanY * i) / yTicks;
+          const y = yOf(val);
+          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.fillText(val.toFixed(0) + 'm', pad.left - 7, y + 4);
+        }
+
+        const xTicks = 6;
+        for (let i = 0; i <= xTicks; i++) {
+          const d = (res.distKm * i) / xTicks;
+          const x = xOf(d);
+          ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillText(d.toFixed(1) + ' km', x, pad.top + plotH + 17);
+        }
+
+        // 1st Fresnel Zone envelope
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = xOf(p.distance_km), y = yOf(p.fresnel_upper_m);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        for (let idx = pts.length - 1; idx >= 0; idx--) {
+          ctx.lineTo(xOf(pts[idx].distance_km), yOf(pts[idx].fresnel_lower_m));
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.13)';
+        ctx.fill();
+
+        // Fresnel 100% lower border
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1.2;
+        pts.forEach((p, idx) => {
+          const x = xOf(p.distance_km), y = yOf(p.fresnel_lower_m);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Fresnel critical clearance border
+        ctx.beginPath();
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = '#0369a1';
+        ctx.lineWidth = 1.4;
+        pts.forEach((p, idx) => {
+          const x = xOf(p.distance_km), y = yOf(p.fresnel_crit_lower_m);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Terrain fill (with Earth curvature)
+        ctx.beginPath();
+        ctx.moveTo(xOf(0), pad.top + plotH);
+        pts.forEach((p) => ctx.lineTo(xOf(p.distance_km), yOf(p.effective_terrain_m)));
+        ctx.lineTo(xOf(res.distKm), pad.top + plotH);
+        ctx.closePath();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fill();
+
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = xOf(p.distance_km), y = yOf(p.effective_terrain_m);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Obstacles (representando altura e extensão/profundidade real ao longo do terreno)
+        const obsColors = { predio: 'rgba(217, 119, 6, 0.85)', floresta: 'rgba(21, 128, 61, 0.82)', outro: 'rgba(71, 85, 105, 0.85)' };
+        const obsStrokes = { predio: '#92400e', floresta: '#14532d', outro: '#1e293b' };
+        const distsArr = pts.map((p) => p.distance_km);
+        const effTerrArr = pts.map((p) => p.effective_terrain_m);
+
+        res.validObs.forEach((obs) => {
+          const depthM = Math.max(1, obs.depth_m || 40);
+          const depthKm = depthM / 1000.0;
+          const startKm = Math.max(0, obs.distance_km);
+          const endKm = Math.min(res.distKm, startKm + depthKm);
+          const rawPxW = xOf(endKm) - xOf(startKm);
+
+          // Amostra pontos ao longo da extensão real para acompanhar o relevo + curvatura
+          let spanDists = [startKm];
+          pts.forEach((p) => {
+            if (p.distance_km > startKm && p.distance_km < endKm) spanDists.push(p.distance_km);
+          });
+          spanDists.push(endKm);
+
+          let minTopY = Infinity;
+          ctx.beginPath();
+          if (rawPxW >= 5) {
+            spanDists.forEach((dk, idx) => {
+              const topY = yOf(interpTerrain(distsArr, effTerrArr, dk) + obs.height_m);
+              if (topY < minTopY) minTopY = topY;
+              if (idx === 0) ctx.moveTo(xOf(dk), topY); else ctx.lineTo(xOf(dk), topY);
+            });
+            for (let idx = spanDists.length - 1; idx >= 0; idx--) {
+              const dk = spanDists[idx];
+              ctx.lineTo(xOf(dk), yOf(interpTerrain(distsArr, effTerrArr, dk)));
+            }
+            ctx.closePath();
+          } else {
+            const xStart = xOf(startKm);
+            const baseAlt = interpTerrain(distsArr, effTerrArr, startKm);
+            const yBase = yOf(baseAlt);
+            const yTop = yOf(baseAlt + obs.height_m);
+            minTopY = yTop;
+            const minW = 5;
+            ctx.rect(xStart, yTop, minW, Math.max(2, yBase - yTop));
+          }
+
+          ctx.fillStyle = obsColors[obs.type] || obsColors.outro;
+          ctx.fill();
+          ctx.strokeStyle = obsStrokes[obs.type] || obsStrokes.outro;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Cota de extensão abaixo da etiqueta quando a largura visual comporta
+          const xCenter = xOf((startKm + endKm) / 2);
+          const depthLabel = depthM >= 1000 ? `${(depthM / 1000).toFixed(2)}km` : `${Math.round(depthM)}m`;
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${obs.name} (${obs.height_m}m × ${depthLabel})`, xCenter, Math.max(pad.top + 11, minTopY - 6));
+        });
+
+        // Line of Sight (LOS)
+        ctx.beginPath();
+        ctx.moveTo(xOf(0), yOf(res.hA));
+        ctx.lineTo(xOf(res.distKm), yOf(res.hB));
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Towers A & B
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(xOf(0), yOf(pts[0].effective_terrain_m));
+        ctx.lineTo(xOf(0), yOf(res.hA));
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b45309';
+        ctx.beginPath();
+        ctx.moveTo(xOf(res.distKm), yOf(pts[pts.length - 1].effective_terrain_m));
+        ctx.lineTo(xOf(res.distKm), yOf(res.hB));
+        ctx.stroke();
+
+        // Legend bar
+        const legends = [
+          { color: '#0f172a', label: 'LOS' },
+          { color: '#0284c7', label: '1ª Zona Fresnel' },
+          { color: '#64748b', label: 'Terreno + curvatura' },
+          { color: '#d97706', label: 'Prédio' },
+          { color: '#15803d', label: 'Floresta' }
+        ];
+        let lx = pad.left;
+        ctx.font = '500 11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        legends.forEach((lg) => {
+          ctx.fillStyle = lg.color;
+          ctx.fillRect(lx, 6, 10, 10);
+          ctx.fillStyle = '#334155';
+          ctx.fillText(lg.label, lx + 14, 15);
+          lx += ctx.measureText(lg.label).width + 28;
+        });
+      }
+
+      // Hover tooltip on profile canvas
+      $('profileCanvas').addEventListener('mousemove', (ev) => {
+        const res = state.lastResult;
+        const geom = state.chartGeometry;
+        const tip = $('chartTooltip');
+        if (!res || !geom) return;
+        const rect = ev.target.getBoundingClientRect();
+        const mx = ev.clientX - rect.left;
+        if (mx < geom.pad.left || mx > geom.pad.left + geom.plotW) {
+          tip.style.display = 'none';
+          return;
+        }
+        const frac = (mx - geom.pad.left) / geom.plotW;
+        const idx = Math.max(0, Math.min(res.profile.length - 1, Math.round(frac * (res.profile.length - 1))));
+        const p = res.profile[idx];
+        tip.style.display = 'block';
+        tip.style.left = Math.min(rect.width - 205, Math.max(8, mx + 12)) + 'px';
+        tip.style.top = '18px';
+        tip.innerHTML = `
+          <div><strong>Distância:</strong> ${p.distance_km.toFixed(2)} km</div>
+          <div><strong>Terreno / Curv.:</strong> ${p.terrain_m.toFixed(1)} m (+${p.earth_bulge_m.toFixed(2)} m)</div>
+          <div><strong>LOS / F1:</strong> ${p.los_height_m.toFixed(1)} m / ±${p.fresnel_r1_m.toFixed(1)} m</div>
+          <div><strong>Folga:</strong> ${p.clearance_m >= 0 ? '+' : ''}${p.clearance_m.toFixed(1)} m (${p.clearance_pct.toFixed(0)}%)</div>
+        `;
+      });
+
+      $('profileCanvas').addEventListener('mouseleave', () => {
+        $('chartTooltip').style.display = 'none';
+      });
+
+      // ---- LEAFLET MAP ----
+      const map = L.map('map', { zoomControl: true }).setView([-3.12, -59.99], 12);
+      const tileLayers = {
+        topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles © Esri World Topo Map', maxZoom: 18
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles © Esri World Imagery', maxZoom: 18
+        })
+      };
+      tileLayers.topo.addTo(map);
+
+      let markerA = null, markerB = null, linkLine = null;
+      const obsLayer = L.layerGroup().addTo(map);
+
+      function makePin(color, label) {
+        return L.divIcon({
+          className: '',
+          html: `<div style="width:26px;height:26px;border-radius:50%;background:${color};color:#fff;font-family:Inter,sans-serif;font-weight:700;font-size:12px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${label}</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+      }
+
+      function renderMapOverlay(res) {
+        const aLatLng = [res.inputs.siteA.lat, res.inputs.siteA.lon];
+        const bLatLng = [res.inputs.siteB.lat, res.inputs.siteB.lon];
+
+        if (!markerA) {
+          markerA = L.marker(aLatLng, { icon: makePin('#0f766e', 'A'), draggable: true }).addTo(map);
+          markerA.on('dragend', () => {
+            const p = markerA.getLatLng();
+            $('siteALat').value = p.lat.toFixed(5);
+            $('siteALon').value = p.lng.toFixed(5);
+            state.elevationProfile = null;
+            fetchElevationForLink(true);
+          });
+        } else { markerA.setLatLng(aLatLng); }
+        markerA.bindTooltip(`${res.inputs.siteA.name} (Torre ${res.inputs.siteA.tower}m)`);
+
+        if (!markerB) {
+          markerB = L.marker(bLatLng, { icon: makePin('#b45309', 'B'), draggable: true }).addTo(map);
+          markerB.on('dragend', () => {
+            const p = markerB.getLatLng();
+            $('siteBLat').value = p.lat.toFixed(5);
+            $('siteBLon').value = p.lng.toFixed(5);
+            state.elevationProfile = null;
+            fetchElevationForLink(true);
+          });
+        } else { markerB.setLatLng(bLatLng); }
+        markerB.bindTooltip(`${res.inputs.siteB.name} (Torre ${res.inputs.siteB.tower}m)`);
+
+        const lineColor = res.approved ? '#15803d' : '#b91c1c';
+        if (!linkLine) {
+          linkLine = L.polyline([aLatLng, bLatLng], { color: lineColor, weight: 3.2, opacity: 0.9 }).addTo(map);
+        } else {
+          linkLine.setLatLngs([aLatLng, bLatLng]);
+          linkLine.setStyle({ color: lineColor });
+        }
+
+        obsLayer.clearLayers();
+        const obsColors = { predio: '#d97706', floresta: '#15803d', outro: '#475569' };
+        res.validObs.forEach((obs) => {
+          const frac = obs.distance_km / res.distKm;
+          const idx = Math.max(0, Math.min(res.profile.length - 1, Math.round(frac * (res.profile.length - 1))));
+          const pt = res.profile[idx];
+          L.circleMarker([pt.lat, pt.lon], {
+            radius: 7,
+            fillColor: obsColors[obs.type] || '#475569',
+            color: '#ffffff',
+            weight: 2,
+            fillOpacity: 0.95
+          }).bindTooltip(`${obs.name} (${obs.type}, ${obs.height_m}m @ ${obs.distance_km.toFixed(2)} km)`).addTo(obsLayer);
+        });
+      }
+
+      map.on('mousemove', (e) => {
+        $('mapCoordsHover').textContent = `Lat ${e.latlng.lat.toFixed(5)} , Lon ${e.latlng.lng.toFixed(5)}`;
+      });
+
+      map.on('click', (e) => {
+        const lat = Number(e.latlng.lat.toFixed(5));
+        const lon = Number(e.latlng.lng.toFixed(5));
+        if (state.mapMode === 'siteA') {
+          $('siteALat').value = lat;
+          $('siteALon').value = lon;
+          state.elevationProfile = null;
+          fetchElevationForLink(true);
+          showToast('Ponto A atualizado no mapa.');
+        } else if (state.mapMode === 'siteB') {
+          $('siteBLat').value = lat;
+          $('siteBLon').value = lon;
+          state.elevationProfile = null;
+          fetchElevationForLink(true);
+          showToast('Ponto B atualizado no mapa.');
+        } else if (state.mapMode === 'obstacle' && state.lastResult) {
+          const aLat = state.lastResult.inputs.siteA.lat;
+          const aLon = state.lastResult.inputs.siteA.lon;
+          const distA = haversineKm(aLat, aLon, lat, lon);
+          const clampedDist = Math.max(0.05, Math.min(state.lastResult.distKm - 0.05, distA));
+          const newObs = {
+            id: 'obs-' + Date.now(),
+            name: `Obstáculo ${state.obstacles.length + 1}`,
+            type: $('obsType').value || 'predio',
+            distance_km: Number(clampedDist.toFixed(2)),
+            height_m: parseFloat($('obsHeight').value) || 25,
+            depth_m: parseFloat($('obsDepth').value) || 60,
+            extra_loss_db: 0
+          };
+          state.obstacles.push(newObs);
+          computeLink();
+          showToast(`Obstáculo adicionado no km ${newObs.distance_km.toFixed(2)}.`);
+        }
+      });
+
+      // ---- ANTENNA CATALOG & CSV/JSON UPLOAD ----
+      function populateAntennaSelects(selectAId, selectBId) {
+        const selA = $('antennaASelect');
+        const selB = $('antennaBSelect');
+        const prevA = selectAId || selA.value || state.antennas[0].id;
+        const prevB = selectBId || selB.value || state.antennas[0].id;
+
+        [selA, selB].forEach((sel) => {
+          sel.innerHTML = '';
+          state.antennas.forEach((a) => {
+            const opt = document.createElement('option');
+            opt.value = a.id;
+            const tag = a.source === 'importada' ? ' [Importada]' : '';
+            opt.textContent = `${a.name} (${a.gain_dbi} dBi | ${a.freq_min_mhz}–${a.freq_max_mhz} MHz)${tag}`;
+            sel.appendChild(opt);
+          });
+        });
+
+        selA.value = state.antennas.some((a) => a.id === prevA) ? prevA : state.antennas[0].id;
+        selB.value = state.antennas.some((a) => a.id === prevB) ? prevB : state.antennas[0].id;
+        syncAntennaFields('A');
+        syncAntennaFields('B');
+      }
+
+      function syncAntennaFields(side) {
+        const sel = $(side === 'A' ? 'antennaASelect' : 'antennaBSelect');
+        const ant = state.antennas.find((a) => a.id === sel.value);
+        if (!ant) return;
+        $(side === 'A' ? 'antennaAGain' : 'antennaBGain').value = ant.gain_dbi;
+        $(side === 'A' ? 'antennaAPol' : 'antennaBPol').value = ant.polarization || 'Vertical/Horizontal';
+      }
+
+      function parseAntennasUpload(filename, text) {
+        const lower = filename.toLowerCase();
+        if (!lower.endsWith('.csv') && !lower.endsWith('.json')) {
+          return { parsed: [], errors: ['Formato não permitido. Envie exclusivamente um arquivo .csv ou .json de antenas.'] };
+        }
+        const parsed = [];
+        const errors = [];
+
+        if (lower.endsWith('.json')) {
+          let payload;
+          try { payload = JSON.parse(text); } catch (e) {
+            return { parsed: [], errors: ['JSON inválido: ' + e.message] };
+          }
+          const rows = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.antennas) ? payload.antennas : null);
+          if (!rows || !rows.length) {
+            return { parsed: [], errors: ['O JSON deve conter uma lista de antenas ou o campo "antennas".'] };
+          }
+          rows.forEach((r, idx) => {
+            const gain = Number(r.gain_dbi), fMin = Number(r.freq_min_mhz), fMax = Number(r.freq_max_mhz);
+            if (!r.name || isNaN(gain) || isNaN(fMin) || isNaN(fMax) || fMin <= 0 || fMax < fMin) {
+              errors.push(`Item #${idx + 1}: verifique name, gain_dbi, freq_min_mhz e freq_max_mhz.`);
+              return;
+            }
+            parsed.push({
+              id: String(r.id || `imp-json-${Date.now()}-${idx}`),
+              name: String(r.name),
+              manufacturer: String(r.manufacturer || 'Importada'),
+              gain_dbi: gain,
+              freq_min_mhz: fMin,
+              freq_max_mhz: fMax,
+              polarization: String(r.polarization || 'Vertical/Horizontal'),
+              beamwidth_deg: r.beamwidth_deg ? Number(r.beamwidth_deg) : null,
+              source: 'importada'
+            });
+          });
+        } else {
+          const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          if (lines.length < 2) return { parsed: [], errors: ['CSV vazio ou sem registros abaixo do cabeçalho.'] };
+          const headers = lines[0].split(',').map((h) => h.trim());
+          const required = ['name', 'gain_dbi', 'freq_min_mhz', 'freq_max_mhz'];
+          const missing = required.filter((col) => !headers.includes(col));
+          if (missing.length) return { parsed: [], errors: ['Colunas obrigatórias ausentes no CSV: ' + missing.join(', ')] };
+
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',').map((c) => c.trim());
+            const row = {};
+            headers.forEach((h, j) => { row[h] = cols[j] || ''; });
+            const gain = Number(row.gain_dbi), fMin = Number(row.freq_min_mhz), fMax = Number(row.freq_max_mhz);
+            if (!row.name || isNaN(gain) || isNaN(fMin) || isNaN(fMax) || fMin <= 0 || fMax < fMin) {
+              errors.push(`Linha ${i + 1}: valores numéricos inválidos ou campos obrigatórios vazios.`);
+              continue;
+            }
+            parsed.push({
+              id: row.id || `imp-csv-${Date.now()}-${i}`,
+              name: row.name,
+              manufacturer: row.manufacturer || 'Importada',
+              gain_dbi: gain,
+              freq_min_mhz: fMin,
+              freq_max_mhz: fMax,
+              polarization: row.polarization || 'Vertical/Horizontal',
+              beamwidth_deg: row.beamwidth_deg ? Number(row.beamwidth_deg) : null,
+              source: 'importada'
+            });
+          }
+        }
+        return { parsed, errors };
+      }
+
+      $('antennaFileInput').addEventListener('change', (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const { parsed, errors } = parseAntennasUpload(file.name, String(reader.result || ''));
+          const box = $('antennaUploadFeedback');
+          if (!parsed.length) {
+            box.innerHTML = `<div class="alert-box alert-err"><strong>Erro ao importar:</strong><br>${errors.map(escapeHtml).join('<br>')}</div>`;
+            return;
+          }
+          parsed.forEach((ant) => {
+            const idx = state.antennas.findIndex((a) => a.id === ant.id);
+            if (idx >= 0) state.antennas[idx] = ant; else state.antennas.push(ant);
+          });
+          populateAntennaSelects(parsed[0].id, parsed[0].id);
+          computeLink();
+          const warnTxt = errors.length ? `<br><small>Avisos: ${errors.map(escapeHtml).join('; ')}</small>` : '';
+          box.innerHTML = `<div class="alert-box alert-ok"><strong>${parsed.length} antena(s) importada(s)</strong> de ${escapeHtml(file.name)} e disponíveis para Ponto A e Ponto B.${warnTxt}</div>`;
+          showToast(`${parsed.length} antena(s) importada(s) com sucesso.`);
+        };
+        reader.readAsText(file, 'utf-8');
+        ev.target.value = '';
+      });
+
+      $('btnDownloadSampleCsv').addEventListener('click', () => {
+        const csv = [
+          'id,name,manufacturer,gain_dbi,freq_min_mhz,freq_max_mhz,polarization,beamwidth_deg',
+          'alg-5800-32,Parábola Blindada 5.8 GHz 32 dBi,ALGcom,32.0,5150,5875,Dupla (V/H),4.3',
+          'ubnt-rd5g30,RocketDish 5G-30 30 dBi,Ubiquiti,30.0,5100,5800,Dupla (V/H),5.8',
+          'comm-11g-38,ValuLine VHLP4-11 11 GHz 38.5 dBi,CommScope,38.5,10700,11700,Dupla (V/H),1.9'
+        ].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'antenas_exemplo.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      // ---- OBSTACLES CRUD ----
+      function renderObstacleList() {
+        const box = $('obstacleList');
+        $('obsCount').textContent = String(state.obstacles.length);
+        if (!state.obstacles.length) {
+          box.innerHTML = '<p class="helper-text">Nenhum obstáculo cadastrado. Adicione pelo formulário acima ou clique no mapa no modo "Marcar obstáculo".</p>';
+          return;
+        }
+        box.innerHTML = '';
+        state.obstacles.forEach((obs) => {
+          const row = document.createElement('div');
+          row.className = 'obs-item';
+          row.innerHTML = `
+            <div class="obs-info">
+              <div class="obs-name">${escapeHtml(obs.name)}</div>
+              <div class="obs-meta">${escapeHtml(obs.type)} | km ${obs.distance_km.toFixed(2)} | h=${obs.height_m}m | ext=${obs.depth_m}m</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="btn btn-sm" data-edit-obs="${escapeHtml(obs.id)}">Editar</button>
+              <button type="button" class="btn btn-sm btn-danger" data-del-obs="${escapeHtml(obs.id)}">Remover</button>
+            </div>
+          `;
+          box.appendChild(row);
+        });
+      }
+
+      $('obstacleList').addEventListener('click', (ev) => {
+        const editId = ev.target.getAttribute('data-edit-obs');
+        const delId = ev.target.getAttribute('data-del-obs');
+        if (delId) {
+          state.obstacles = state.obstacles.filter((o) => o.id !== delId);
+          if (state.editingObstacleId === delId) resetObsForm();
+          computeLink();
+          showToast('Obstáculo removido.');
+        } else if (editId) {
+          const obs = state.obstacles.find((o) => o.id === editId);
+          if (!obs) return;
+          state.editingObstacleId = obs.id;
+          $('obsName').value = obs.name;
+          $('obsType').value = obs.type;
+          $('obsDist').value = obs.distance_km;
+          $('obsHeight').value = obs.height_m;
+          $('obsDepth').value = obs.depth_m;
+          $('obsExtraLoss').value = obs.extra_loss_db || 0;
+          $('obsFormHeading').textContent = 'Editar obstáculo';
+          $('btnSaveObstacle').textContent = 'Salvar alterações';
+          $('btnCancelObsEdit').style.display = 'inline-flex';
+        }
+      });
+
+      function resetObsForm() {
+        state.editingObstacleId = null;
+        $('obsName').value = '';
+        $('obsExtraLoss').value = '0';
+        $('obsFormHeading').textContent = 'Adicionar obstáculo na trajetória';
+        $('btnSaveObstacle').textContent = 'Adicionar obstáculo';
+        $('btnCancelObsEdit').style.display = 'none';
+      }
+
+      $('btnCancelObsEdit').addEventListener('click', resetObsForm);
+
+      $('btnSaveObstacle').addEventListener('click', () => {
+        const dist = parseFloat($('obsDist').value);
+        const height = parseFloat($('obsHeight').value);
+        const depth = Math.max(1, parseFloat($('obsDepth').value) || 40);
+        const extra = Math.max(0, parseFloat($('obsExtraLoss').value) || 0);
+        if (isNaN(dist) || dist <= 0 || isNaN(height) || height < 0) {
+          showToast('Informe distância (> 0 km) e altura (>= 0 m) válidas.');
+          return;
+        }
+        const payload = {
+          id: state.editingObstacleId || ('obs-' + Date.now()),
+          name: $('obsName').value.trim() || `Obstáculo ${state.obstacles.length + 1}`,
+          type: $('obsType').value,
+          distance_km: Number(dist.toFixed(3)),
+          height_m: Number(height.toFixed(1)),
+          depth_m: Number(depth.toFixed(1)),
+          extra_loss_db: Number(extra.toFixed(2))
+        };
+        if (state.editingObstacleId) {
+          const idx = state.obstacles.findIndex((o) => o.id === state.editingObstacleId);
+          if (idx >= 0) state.obstacles[idx] = payload;
+          showToast('Obstáculo atualizado.');
+        } else {
+          state.obstacles.push(payload);
+          showToast('Obstáculo adicionado ao perfil.');
+        }
+        resetObsForm();
+        computeLink();
+      });
+
+      // ---- EXPORTS (PNG & PDF) ----
+      $('btnDownloadPng').addEventListener('click', () => {
+        const canvas = $('profileCanvas');
+        const link = document.createElement('a');
+        link.download = 'perfil_enlace_rf.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Imagem do perfil baixada (PNG).');
+      });
+
+      $('btnExportPdf').addEventListener('click', () => {
+        const res = state.lastResult;
+        if (!res) return;
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          window.print();
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const clean = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Relatorio Tecnico de Viabilidade de Enlace RF', 14, 16);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(clean(`Gerado em ${new Date().toLocaleString('pt-BR')} | Fonte: ${state.elevationSource}`), 14, 21.5);
+
+        // Verdict box
+        doc.setFillColor(res.approved ? 231 : 254, res.approved ? 246 : 226, res.approved ? 236 : 226);
+        doc.setDrawColor(res.approved ? 22 : 153, res.approved ? 101 : 27, res.approved ? 52 : 27);
+        doc.roundedRect(14, 25, 182, 16, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(res.approved ? 22 : 153, res.approved ? 101 : 27, res.approved ? 52 : 27);
+        doc.text(clean(res.verdictLabel), 18, 32);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text(clean(`Distancia: ${res.distKm.toFixed(2)} km | Rx: ${res.budget.rxLev.toFixed(2)} dBm | Margem: ${res.budget.fadeMargin.toFixed(2)} dB (meta ${res.budget.targetMargin.toFixed(1)} dB)`), 18, 37.5);
+
+        // Profile Chart Image
+        const imgData = $('profileCanvas').toDataURL('image/png');
+        doc.addImage(imgData, 'PNG', 14, 45, 182, 66);
+
+        // Input summary
+        let y = 118;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text('1. Parametros de Entrada', 14, y);
+        y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.4);
+        const inLines = [
+          `Ponto A: ${res.inputs.siteA.name} (${res.inputs.siteA.lat.toFixed(5)}, ${res.inputs.siteA.lon.toFixed(5)}) | Terreno: ${res.inputs.siteA.elev.toFixed(1)} m | Torre: ${res.inputs.siteA.tower} m | Total: ${res.hA.toFixed(1)} m`,
+          `Ponto B: ${res.inputs.siteB.name} (${res.inputs.siteB.lat.toFixed(5)}, ${res.inputs.siteB.lon.toFixed(5)}) | Terreno: ${res.inputs.siteB.elev.toFixed(1)} m | Torre: ${res.inputs.siteB.tower} m | Total: ${res.hB.toFixed(1)} m`,
+          `Radio: ${res.inputs.radio.freqMhz.toFixed(1)} MHz | Tx: ${res.budget.txDbm.toFixed(1)} dBm (${res.budget.txW.toFixed(3)} W) | Fator k: ${res.inputs.kFactor.toFixed(3)} | Criterio F1: ${res.inputs.radio.fresnelPct}%`,
+          `Antenas: A = ${res.inputs.radio.gainA.toFixed(1)} dBi (${res.inputs.radio.antA.name}) | B = ${res.inputs.radio.gainB.toFixed(1)} dBi (${res.inputs.radio.antB.name})`
+        ];
+        inLines.forEach((ln) => { doc.text(clean(ln), 14, y); y += 4.6; });
+
+        // Link Budget
+        y += 3;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('2. Resumo de Perdas e Link Budget', 14, y);
+        y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.4);
+        const b = res.budget;
+        const budLines = [
+          `EIRP: ${b.eirp.toFixed(2)} dBm  |  FSPL: -${b.fspl.toFixed(2)} dB  |  Difracao (P.526): -${b.diffTotal.toFixed(2)} dB`,
+          `Vegetacao (P.833): -${b.vegTotal.toFixed(2)} dB  |  Clutter/Outros: -${(b.clutterTotal + b.otherTotal).toFixed(2)} dB  |  Perda Total: -${b.totalPathLoss.toFixed(2)} dB`,
+          `Sinal Recebido (Rx Lev): ${b.rxLev.toFixed(2)} dBm  |  Sensibilidade Rx: ${b.rxSens.toFixed(1)} dBm  |  Margem Obtida: ${b.fadeMargin.toFixed(2)} dB`
+        ];
+        budLines.forEach((ln) => { doc.text(clean(ln), 14, y); y += 4.6; });
+
+        // Critical points
+        y += 3;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('3. Tabela de Pontos Criticos', 14, y);
+        y += 5;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.8);
+        doc.text('Ponto / Obstaculo', 14, y);
+        doc.text('Tipo', 66, y);
+        doc.text('Dist (km)', 88, y);
+        doc.text('Terreno', 108, y);
+        doc.text('Obst.', 126, y);
+        doc.text('F1 (m)', 142, y);
+        doc.text('Folga', 158, y);
+        doc.text('Perda', 184, y);
+        y += 4;
+        doc.setFont('helvetica', 'normal');
+        res.criticalPoints.slice(0, 12).forEach((cp) => {
+          if (y > 280) return;
+          doc.text(clean(cp.label).slice(0, 26), 14, y);
+          doc.text(clean(cp.kind), 66, y);
+          doc.text(cp.distance_km.toFixed(2), 88, y);
+          doc.text(cp.terrain_m.toFixed(1) + 'm', 108, y);
+          doc.text(cp.obstacle_height_m.toFixed(1) + 'm', 126, y);
+          doc.text(cp.fresnel_r1_m.toFixed(1), 142, y);
+          doc.text(`${cp.clearance_m.toFixed(1)}m (${cp.clearance_pct.toFixed(0)}%)`, 158, y);
+          doc.text(cp.associated_loss_db.toFixed(2) + 'dB', 184, y);
+          y += 4.5;
+        });
+
+        // Technical reasons
+        y += 3;
+        if (y < 270) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.text('4. Diagnostico Tecnico', 14, y);
+          y += 4.8;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.2);
+          res.reasons.forEach((r) => {
+            const wrapped = doc.splitTextToSize(clean('- ' + r), 180);
+            doc.text(wrapped, 14, y);
+            y += wrapped.length * 4.2;
+          });
+        }
+
+        doc.save('relatorio_enlace_rf.pdf');
+        showToast('Relatório PDF gerado e baixado.');
+      });
+
+      // ---- EVENT WIRING ----
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          document.querySelectorAll('.tab-pane').forEach((p) => {
+            p.classList.toggle('active', p.id === 'tab-' + target);
+          });
+        });
+      });
+
+      const modeHints = {
+        siteA: 'Modo ativo: clique no mapa para posicionar o Ponto A.',
+        siteB: 'Modo ativo: clique no mapa para posicionar o Ponto B.',
+        obstacle: 'Modo ativo: clique no mapa próximo à linha do enlace para adicionar um obstáculo.'
+      };
+      document.querySelectorAll('[data-map-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mapMode = btn.getAttribute('data-map-mode');
+          document.querySelectorAll('[data-map-mode]').forEach((b) => b.classList.toggle('btn-active', b === btn));
+          $('mapHint').textContent = modeHints[state.mapMode];
+        });
+      });
+
+      document.querySelectorAll('[data-basemap]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.getAttribute('data-basemap');
+          if (next === state.basemap) return;
+          map.removeLayer(tileLayers[state.basemap]);
+          state.basemap = next;
+          tileLayers[state.basemap].addTo(map);
+          document.querySelectorAll('[data-basemap]').forEach((b) => b.classList.toggle('btn-active', b === btn));
+        });
+      });
+
+      $('btnFitMap').addEventListener('click', () => {
+        if (!state.lastResult) return;
+        const a = state.lastResult.inputs.siteA, b = state.lastResult.inputs.siteB;
+        map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], { padding: [36, 36] });
+      });
+
+      $('btnFetchElevation').addEventListener('click', () => fetchElevationForLink(false));
+
+      $('antennaASelect').addEventListener('change', () => { syncAntennaFields('A'); computeLink(); });
+      $('antennaBSelect').addEventListener('change', () => { syncAntennaFields('B'); computeLink(); });
+
+      // Live recalculation on input edits
+      [
+        'siteAName', 'siteALat', 'siteALon', 'siteAElev', 'siteATower',
+        'siteBName', 'siteBLat', 'siteBLon', 'siteBElev', 'siteBTower',
+        'profileSamples', 'kFactor', 'freqValue', 'freqUnit', 'txPowerValue', 'txPowerUnit',
+        'cableLossA', 'cableLossB', 'rxSens', 'targetMargin', 'fresnelPct',
+        'buildingClutter', 'forestScale', 'antennaAGain', 'antennaBGain'
+      ].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          if (['siteALat', 'siteALon', 'siteBLat', 'siteBLon', 'profileSamples'].includes(id)) {
+            state.elevationProfile = null;
+          }
+          computeLink();
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.lastResult) drawProfileChart(state.lastResult);
+      });
+
+      // ---- INIT ----
+      populateAntennaSelects('dish-5g-30', 'dish-5g-30');
+      renderFormulas();
+      computeLink();
+      if (state.lastResult) {
+        const a = state.lastResult.inputs.siteA, b = state.lastResult.inputs.siteB;
+        map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], { padding: [36, 36] });
+      }
+      fetchElevationForLink(true);
+    })();
+  </script>
+</body>
+</html>

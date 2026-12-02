@@ -1,0 +1,6 @@
+id,name,manufacturer,gain_dbi,freq_min_mhz,freq_max_mhz,polarization,beamwidth_deg
+alg-5800-32,Parábola Blindada 5.8 GHz 32 dBi,ALGcom,32.0,5150,5875,Dupla (V/H),4.3
+ubnt-rd5g30,RocketDish 5G-30 30 dBi,Ubiquiti,30.0,5100,5800,Dupla (V/H),5.8
+mk-mtad5g,mANT30 PA 5 GHz 30 dBi,MikroTik,30.0,4700,5875,Dupla (V/H),3.0
+comm-11g-38,ValuLine VHLP4-11 11 GHz 38.5 dBi,CommScope,38.5,10700,11700,Dupla (V/H),1.9
+aq-900-15,Yagi Profissional 900 MHz 15 dBi,Aquário,15.0,890,960,Vertical,28.0

@@ -1,0 +1,17 @@
+services:
+  radio-link-planner:
+    build: .
+    container_name: radio-link-planner
+    restart: unless-stopped
+    ports:
+      - "${RLP_PORT:-8000}:8000"
+    environment:
+      - RLP_HOST=0.0.0.0
+      - RLP_PORT=8000
+      - RLP_ELEVATION_PROVIDER=${RLP_ELEVATION_PROVIDER:-open-meteo}
+      - RLP_DATA_DIR=/app/data
+    volumes:
+      - rlp_data:/app/data
+
+volumes:
+  rlp_data:

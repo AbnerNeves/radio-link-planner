@@ -1,0 +1,34 @@
+{
+  "antennas": [
+    {
+      "id": "cambium-5g-29",
+      "name": "Force 400C Dish 5 GHz 29 dBi",
+      "manufacturer": "Cambium Networks",
+      "gain_dbi": 29.0,
+      "freq_min_mhz": 4910,
+      "freq_max_mhz": 6135,
+      "polarization": "Dupla (V/H)",
+      "beamwidth_deg": 6.0
+    },
+    {
+      "id": "mimosa-n5-360",
+      "name": "N5-X25 Dish 5 GHz 25 dBi",
+      "manufacturer": "Mimosa",
+      "gain_dbi": 25.0,
+      "freq_min_mhz": 4900,
+      "freq_max_mhz": 6400,
+      "polarization": "Dupla (V/H)",
+      "beamwidth_deg": 8.0
+    },
+    {
+      "id": "andrew-6g-34",
+      "name": "Parábola Licenciada 6 GHz 34.2 dBi",
+      "manufacturer": "Andrew / CommScope",
+      "gain_dbi": 34.2,
+      "freq_min_mhz": 5925,
+      "freq_max_mhz": 6425,
+      "polarization": "Dupla (V/H)",
+      "beamwidth_deg": 3.4
+    }
+  ]
+}
